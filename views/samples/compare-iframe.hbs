@@ -49,6 +49,6 @@ if (controller && Highcharts) {
 
 } catch (e) {
 	console.error(e);
-	parent.window.onDifferent('Err');
+	reportSetupError(e);
 }
 </script>

@@ -18,6 +18,19 @@ Math.random = function () {
 	return ret;
 };
 
+function isFilteredQUnitRun() {
+	const { filter, module, moduleId, testId } = window.QUnit?.config || {};
+	return !!(filter || module || moduleId?.length || testId?.length);
+}
+
+function reportSetupError(error) {
+	if (window.QUnit?.onUncaughtException) {
+		window.QUnit.onUncaughtException(error);
+	} else if (!isFilteredQUnitRun()) {
+		window.parent.onDifferent?.('Err');
+	}
+}
+
 function compareHTML() {
 	var start = + new Date(),
 		interval,
@@ -45,19 +58,54 @@ function compareHTML() {
 			});
 		}
 
+		const { onDifferent, onIdentical } = window.parent;
+		const schedule = window.setTimeout.bind(window);
+		let ended = false;
+		let lateError = false;
+		let savedResult;
+		const logSaveError = error => console.error('Could not save the sample comparison', error);
+
+		// QUnit 3 emits errors after runEnd without calling done again.
+		if (QUnit.onUncaughtException) {
+			QUnit.on('runEnd', () => { ended = true; });
+			QUnit.on('error', () => {
+				if (ended && !lateError) {
+					lateError = true;
+					if (savedResult) {
+						// Correct this sample after its previous save, without advancing twice.
+						const correct = () => onDifferent?.('Err', false);
+						savedResult.then(correct).catch(logSaveError);
+					}
+				}
+			});
+		}
+
 		QUnit.done(function (e) {
 			const qunitBox = document.getElementById('qunit');
 			if (qunitBox) {
 				qunitBox.style.display = 'block';
 			}
-			const { filter, module, moduleId, testId } = QUnit.config;
-			// Only a full run can replace the saved sample result.
-			if (controller && !filter && !module && !moduleId?.length && !testId?.length) {
-				if (e.passed === e.total) {
-					window.parent.onIdentical?.();
+			if (!controller || isFilteredQUnitRun()) {
+				return;
+			}
+
+			function report() {
+				let save;
+				if (lateError) {
+					save = onDifferent?.('Err');
+				} else if (e.passed === e.total) {
+					save = onIdentical?.();
 				} else {
-					window.parent.onDifferent?.(e.passed + '/' + e.total);
+					save = onDifferent?.(e.passed + '/' + e.total);
 				}
+				savedResult = Promise.resolve(save).catch(logSaveError);
+			}
+
+			if (QUnit.onUncaughtException) {
+				// Let queued browser errors arrive before the batch navigates away.
+				schedule(report, 0);
+			} else {
+				report();
 			}
 		});
 
@@ -324,7 +372,7 @@ window.setUpHighcharts = function () {
 	if (window.Highcharts) {
 		if (window.demoError) {
 			parent.window.error = window.demoError;
-			parent.window.onDifferent('Err');
+			reportSetupError(window.demoError);
 		}
 
 		Highcharts.setOptions({

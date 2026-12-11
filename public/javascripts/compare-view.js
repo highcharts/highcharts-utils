@@ -297,16 +297,16 @@ function proceed() {
 }
 
 function onIdentical(diff) {
-	if (window !== window.parent) {
-		sample.setDiff(diff || 0);
-		proceed();
-	}
+	return onDifferent(diff || 0);
 }
 
-function onDifferent(diff) {
+function onDifferent(diff, advance = true) {
 	if (window !== window.parent) {
-		sample.setDiff(diff);
-		proceed();
+		const saved = sample.setDiff(diff);
+		if (advance) {
+			proceed();
+		}
+		return saved;
 	}
 }
 
