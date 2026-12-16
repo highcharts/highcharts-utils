@@ -77,11 +77,14 @@ var controller = window.parent?.controller,
 
 		if (window.parent.frames[0]) {
 
+			// The iframe navigation itself creates the history entry, so only
+			// sync the top URL. Pushing here would add a duplicate entry, and
+			// re-push when navigating back, truncating the forward history.
 			if (
-				window.parent.history.pushState &&
+				window.parent.history.replaceState &&
 				!/^#edit\//.test(window.parent.location.hash)
 			) {
-				window.parent.history.pushState(null, null, '#view/' + path);
+				window.parent.history.replaceState(null, '', '#view/' + path);
 			}
 
 			sample.setCurrent();

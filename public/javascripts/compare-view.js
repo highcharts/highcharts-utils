@@ -116,21 +116,15 @@ function showCommentBox(diff) {
 	}
 }
 
+// The iframe navigation itself creates the history entry, so only sync the
+// top URL. Pushing here would add a duplicate entry, and re-push when
+// navigating back, truncating the forward history.
 function updateHash() {
 	var parent = window.parent, history = parent.history;
-	if (parent && parent.frames[0] && history.pushState) {
-		if (controller.continueBatch) {
-			var hash = '#batch/' + path;
-			if (parent.location.hash.indexOf('#batch') === -1) {
-				// browsers ignore history replacements for security reasons,
-				// so only create one entry for each batch cycle
-				history.pushState(null, null, hash);
-			}
-		} else {
-			var hash = '#test/' + path;
-			if (hash !== parent.location.hash) {
-				history.pushState(null, null, hash);
-			}
+	if (parent && parent.frames[0] && history.replaceState) {
+		var hash = (controller.continueBatch ? '#batch/' : '#test/') + path;
+		if (hash !== parent.location.hash) {
+			history.replaceState(null, '', hash);
 		}
 	}
 }
