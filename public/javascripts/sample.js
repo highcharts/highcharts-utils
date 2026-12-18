@@ -373,8 +373,9 @@ controller.Sample = function (options, index) {
 
             diff = newDiff.toString();
             options.compare.diff = diff;
-            save();
+            const saved = save();
             renderList();
+            return saved;
         } else {
             controller.updateStatus(
                 options.path,
@@ -396,7 +397,7 @@ controller.Sample = function (options, index) {
             browser: controller.getBrowser().toLowerCase(),
             compare: options.compare
         };
-        fetch('/samples/compare-update-report', {
+        return fetch('/samples/compare-update-report', {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
